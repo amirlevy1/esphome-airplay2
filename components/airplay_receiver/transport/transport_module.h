@@ -29,7 +29,7 @@ namespace airplay_receiver {
 
 // Feature flags advertised in mDNS + /info (AirPlay 2).
 constexpr uint32_t AIRPLAY_FEATURES_HI = 0x1C340;   // SupportsCoreUtilsPairingAndEncryption | HKPairing | TransientPairing
-constexpr uint32_t AIRPLAY_FEATURES_LO = 0x405C4A00;
+constexpr uint32_t AIRPLAY_FEATURES_LO = 0x405FCA00;  // with metadata bits 15/16/17
 
 /**
  * AirPlay 2 transport. Registered from AirPlayReceiver::setup(); the RTSP

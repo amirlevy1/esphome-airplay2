@@ -26,7 +26,8 @@ static const char *const TAG = "airplay_mdns";
 // AirPlay 2 feature flags (SupportsCoreUtilsPairingAndEncryption | SupportsHKPairingAndAccessControl |
 // SupportsTransientPairing). Matches upstream AIRPLAY_FEATURES_HI/LO.
 #define AIRPLAY_FEATURES_HI 0x1C340u
-#define AIRPLAY_FEATURES_LO 0x405C4A00u
+// Bits 15/16/17: artwork, progress and text metadata.
+#define AIRPLAY_FEATURES_LO 0x405FCA00u
 #define AIRPLAY_MODEL "AudioAccessory5,1"
 #define AIRPLAY_FLAGS "0x4"           // audio receiver
 #define AIRPLAY_PROTOCOL_VERSION "2"
@@ -83,8 +84,8 @@ void mdns_airplay_init(const char *device_name, const uint8_t *public_key, size_
   // FairPlay, MFi-SAP) instead of the truncated 0,3 that advertised an
   // unimplemented FairPlay-only path; cn=0,1,2,3 lists AAC/AAC-ELD; vv=2 marks
   // it as an AirPlay 2 endpoint (otherwise the client reads it as AirPlay 1);
-  // ft carries feature negotiation; vn=65537; md=0,2 advertises text+progress
-  // but NOT artwork, which this receiver does not render.
+  // ft carries feature negotiation; vn=65537; md=0,1,2 advertises text, artwork
+  // and progress.
   char raop_service_name[80];
   snprintf(raop_service_name, sizeof(raop_service_name), "%02X%02X%02X%02X%02X%02X@%s", mac[0], mac[1],
            mac[2], mac[3], mac[4], mac[5], service_name);
@@ -95,7 +96,7 @@ void mdns_airplay_init(const char *device_name, const uint8_t *public_key, size_
       {"ek", "1"},                    // RSA key available
       {"et", "0,1,3,5"},              // encryption types (none, RSA, FairPlay, MFi-SAP)
       {"ft", features_str},           // feature negotiation (same as _airplay)
-      {"md", "0,2"},                  // metadata types (text + progress; no artwork)
+      {"md", "0,1,2"},                // metadata types (text, artwork, progress)
       {"pk", pk_str},
       {"sf", AIRPLAY_FLAGS},
       // Transport preference. UDP gets a realtime (type 96) stream, whose lost

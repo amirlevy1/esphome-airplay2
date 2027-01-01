@@ -32,7 +32,14 @@ enum TransportEvent : uint8_t {
   TRANSPORT_EVENT_FLUSH = 8,
 };
 
-#define TRANSPORT_METADATA_STRING_MAX 64
+// Bytes, not letters: non-Latin titles use two or three bytes per letter.
+#define TRANSPORT_METADATA_STRING_MAX 192
+
+/// Cover art from the sender. Runs on the RTSP client task and the data is only
+/// valid during the call: copy it and return. len == 0 means "no artwork".
+using TransportArtworkCallback = void (*)(const uint8_t *data, size_t len, void *user_data);
+void transport_artwork_register(TransportArtworkCallback callback, void *user_data);
+void transport_artwork_emit(const uint8_t *data, size_t len);
 
 /// Track metadata carried by TRANSPORT_EVENT_METADATA.
 struct TransportMetadata {

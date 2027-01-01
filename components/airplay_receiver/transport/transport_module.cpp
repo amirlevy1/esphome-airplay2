@@ -51,6 +51,9 @@ static const char *const TAG = "airplay_transport";
 #define RTSP_PORT 7000
 #define RTSP_BUFFER_INITIAL 4096
 #define RTSP_BUFFER_LARGE ((size_t)256 * 1024)
+// Cover art can be larger than that. Grown to on demand, in PSRAM. A message
+// larger still is answered and its body skipped, keeping the connection.
+#define RTSP_BUFFER_MAX ((size_t)1024 * 1024)
 // Idle-header deadline (µs): if a client never delivers a complete
 // \r\n\r\n-terminated RTSP head, close the slot instead of holding it forever.
 #define RTSP_HEADER_IDLE_TIMEOUT_US ((int64_t)10 * 1000 * 1000)
@@ -307,7 +310,13 @@ static uint8_t *grow_buffer(uint8_t *old_buf, size_t old_size, size_t new_size, 
 int rtsp_dispatch(int socket, RtspConn *conn, const uint8_t *raw_request, size_t raw_len);
 
 // Process fully-buffered RTSP requests (one or more per recv).
-static void process_rtsp_buffer(ClientSlot *slot, uint8_t *buffer, size_t *buf_len) {
+static void process_rtsp_buffer(ClientSlot *slot, uint8_t *buffer, size_t *buf_len, size_t *skip_len) {
+  if (*skip_len > 0) {
+    size_t n = std::min(*skip_len, *buf_len);
+    memmove(buffer, buffer + n, *buf_len - n);
+    *buf_len -= n;
+    *skip_len -= n;
+  }
   while (*buf_len > 0 && !slot->should_stop) {
     const uint8_t *header_end = rtsp_find_header_end(buffer, *buf_len);
     if (header_end == nullptr) {
@@ -327,11 +336,22 @@ static void process_rtsp_buffer(ClientSlot *slot, uint8_t *buffer, size_t *buf_l
       content_len = 0;
     }
     size_t total_len = header_len + (size_t)content_len;
-    if (total_len > RTSP_BUFFER_LARGE || *buf_len < total_len) {
+    if (total_len > RTSP_BUFFER_MAX - 2048) {
+      // Too large to hold: answer from the headers alone and drop the body.
+      ESP_LOGW(TAG, "Skipping a %zu byte message body", (size_t) content_len);
       airplay_free(header_str);
-      if (total_len > RTSP_BUFFER_LARGE) {
-        *buf_len = 0;
-      }
+      uint8_t saved = buffer[header_len];
+      buffer[header_len] = '\0';
+      rtsp_dispatch(slot->socket, slot->conn, buffer, header_len);
+      buffer[header_len] = saved;
+      size_t have = std::min(*buf_len, total_len);
+      memmove(buffer, buffer + have, *buf_len - have);
+      *buf_len -= have;
+      *skip_len = total_len - have;
+      continue;
+    }
+    if (*buf_len < total_len) {
+      airplay_free(header_str);
       break;
     }
 
@@ -391,6 +411,7 @@ static void client_task(void *pv) {
     return;
   }
   size_t buf_len = 0;
+  size_t skip_len = 0;
   // A client that connects and sends bytes that never form a complete
   // \r\n\r\n-terminated RTSP header (e.g. a TLS ClientHello, or raw binary)
   // would otherwise hold one of the two client slots forever. Force-close the
@@ -409,7 +430,7 @@ static void client_task(void *pv) {
       while (server_running && conn->encrypted_mode && !slot->should_stop) {
         if (buf_len >= buf_capacity - 1024) {
           size_t new_cap = buf_capacity < RTSP_BUFFER_LARGE ? RTSP_BUFFER_LARGE : buf_capacity * 2;
-          if (new_cap > RTSP_BUFFER_LARGE) {
+          if (new_cap > RTSP_BUFFER_MAX) {
             goto cleanup;
           }
           uint8_t *nb = grow_buffer(buffer, buf_capacity, new_cap, buf_len);
@@ -427,7 +448,7 @@ static void client_task(void *pv) {
           continue;
         }
         buf_len += (size_t)block_len;
-        process_rtsp_buffer(slot, buffer, &buf_len);
+        process_rtsp_buffer(slot, buffer, &buf_len, &skip_len);
       }
       goto cleanup;
     }
@@ -435,7 +456,7 @@ static void client_task(void *pv) {
     // Plain-text mode.
     if (buf_len >= buf_capacity - 1024) {
       size_t new_cap = buf_capacity < RTSP_BUFFER_LARGE ? RTSP_BUFFER_LARGE : buf_capacity * 2;
-      if (new_cap > RTSP_BUFFER_LARGE) {
+      if (new_cap > RTSP_BUFFER_MAX) {
         break;
       }
       uint8_t *nb = grow_buffer(buffer, buf_capacity, new_cap, buf_len);
@@ -461,7 +482,7 @@ static void client_task(void *pv) {
       break;
     }
     buf_len += (size_t)recv_len;
-    process_rtsp_buffer(slot, buffer, &buf_len);
+    process_rtsp_buffer(slot, buffer, &buf_len, &skip_len);
     // If the client only ever sends non-RTSP bytes, buf_len grows without a
     // header appearing; once the deadline passes, stop.
     if (buf_len > 0 && esp_timer_get_time() > header_deadline_us) {
@@ -1194,8 +1215,9 @@ static void handle_set_parameter(int socket, RtspConn *conn, const RtspRequest *
       parse_dmap_metadata(body, body_len, &event_data.metadata, 0);
       has_metadata = true;
     }
-  } else if (strstr(req->content_type, "image/jpeg") || strstr(req->content_type, "image/png")) {
-    ESP_LOGD(TAG, "Ignoring artwork (%s, %zu bytes): not supported by audio engine yet", req->content_type, body_len);
+  } else if (strstr(req->content_type, "image/")) {
+    ESP_LOGD(TAG, "Artwork (%s, %zu bytes)", req->content_type, body_len);
+    transport_artwork_emit(body, body != nullptr ? body_len : 0);
   } else if (strstr(req->content_type, "application/x-apple-binary-plist")) {
     if (body != nullptr && body_len >= 8 && memcmp(body, "bplist00", 8) == 0) {
       char str_val[TRANSPORT_METADATA_STRING_MAX];
