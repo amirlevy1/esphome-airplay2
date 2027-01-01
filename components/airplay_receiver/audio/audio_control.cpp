@@ -26,7 +26,7 @@ static const char *const TAG = "airplay_audio_control";
 
 // Max track-title length (mirrors TRANSPORT_METADATA_STRING_MAX in the
 // transport, kept local so this layer has no transport include dependency).
-#define AIRPLAY_AUDIO_TITLE_MAX 64
+#define AIRPLAY_AUDIO_TITLE_MAX 192
 
 // Shared control state (volume 0-100 + current track title). Written by the
 // media_player / ESPHome loop and read back from the same tasks, so a spinlock
