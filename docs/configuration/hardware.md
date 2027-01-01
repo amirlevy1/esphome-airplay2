@@ -104,6 +104,7 @@ Each example in the repository is validated and compiled.
 | [`dsp-speaker-correction.yaml`](https://github.com/henriklied/esphome-airplay2/blob/main/examples/dsp-speaker-correction.yaml) | A filter cascade with Home Assistant sliders. |
 | [`buttons.yaml`](https://github.com/henriklied/esphome-airplay2/blob/main/examples/buttons.yaml) | Play/pause and volume buttons on GPIO 4, 5 and 6. |
 | [`display.yaml`](https://github.com/henriklied/esphome-airplay2/blob/main/examples/display.yaml) | A 20x4 character LCD on I2C (SDA 8, SCL 9) showing title, state, volume and PTP lock. |
+| [`round-display-album-art.yaml`](https://github.com/amirlevy1/esphome-airplay2/blob/main/examples/round-display-album-art.yaml) | ESP32-S3 with a PCM5102A and a round GC9A01 screen: cover art, song, artist, album and progress, with Hebrew. |
 | [`stereo-pair-primary.yaml`](https://github.com/henriklied/esphome-airplay2/blob/main/examples/stereo-pair-primary.yaml) | The primary half of a `pair:`. |
 | [`stereo-pair-secondary.yaml`](https://github.com/henriklied/esphome-airplay2/blob/main/examples/stereo-pair-secondary.yaml) | The secondary half of a `pair:`. |
 | [`secrets.example.yaml`](https://github.com/henriklied/esphome-airplay2/blob/main/examples/secrets.example.yaml) | The secrets the examples expect. |
