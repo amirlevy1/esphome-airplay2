@@ -34,6 +34,12 @@ enum TransportEvent : uint8_t {
 
 #define TRANSPORT_METADATA_STRING_MAX 64
 
+/// Cover art from the sender. Runs on the RTSP client task and the data is only
+/// valid during the call: copy it and return. len == 0 means "no artwork".
+using TransportArtworkCallback = void (*)(const uint8_t *data, size_t len, void *user_data);
+void transport_artwork_register(TransportArtworkCallback callback, void *user_data);
+void transport_artwork_emit(const uint8_t *data, size_t len);
+
 /// Track metadata carried by TRANSPORT_EVENT_METADATA.
 struct TransportMetadata {
   char title[TRANSPORT_METADATA_STRING_MAX] = {};

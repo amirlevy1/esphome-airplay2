@@ -28,6 +28,20 @@ int transport_events_register(TransportEventCallback callback, void *user_data) 
   return 0;
 }
 
+static TransportArtworkCallback s_artwork_callback = nullptr;
+static void *s_artwork_user_data = nullptr;
+
+void transport_artwork_register(TransportArtworkCallback callback, void *user_data) {
+  s_artwork_user_data = user_data;
+  s_artwork_callback = callback;
+}
+
+void transport_artwork_emit(const uint8_t *data, size_t len) {
+  if (s_artwork_callback != nullptr) {
+    s_artwork_callback(data, len, s_artwork_user_data);
+  }
+}
+
 void transport_events_emit(TransportEvent event, const TransportEventData *data) {
   // Keep mirrored state up to date so accessors are always current.
   if (data != nullptr) {
